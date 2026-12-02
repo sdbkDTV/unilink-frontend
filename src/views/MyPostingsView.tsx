@@ -39,22 +39,26 @@ export const MyPostingsView: React.FC<MyPostingsViewProps> = ({
   }, [])
 
   // Eğer backend verisi geldiyse onu kullan, yoksa yerel projelerden filtrele
+  const statusById = new Map<string | number, string>(
+    myPostings.map((mp) => [mp.posting.id, mp.status])
+  )
+
   const displayList: ProjectCardType[] = myPostings.length > 0
     ? myPostings.map((mp) => {
-        const p = mp.posting as any
+        const p = mp.posting
         return {
           id: p.id,
           title: p.title,
           department: p.owner?.department || '',
-          technology: p.technologies ? p.technologies.map((t: any) => t.name) : [],
+          technology: p.technologies ? p.technologies.map((t) => t.name) : [],
           company: p.organizationName || p.owner?.university || '',
-          description: p.shortDescription || p.description || '',
+          description: 'shortDescription' in p ? p.shortDescription : p.description || '',
           authorName: p.owner?.fullName || currentUserName,
           ownerId: p.owner?.id || currentUserId,
           type: p.type,
           open: p.open,
           deadline: p.deadline,
-          roles: p.roles?.map((r: any) => ({
+          roles: p.roles?.map((r) => ({
             id: r.id,
             role: r.role,
             requiredCount: r.requiredCount,
@@ -105,7 +109,7 @@ export const MyPostingsView: React.FC<MyPostingsViewProps> = ({
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '20px' }}>
           {displayList.map((project) => {
-            const isCancelled = project.open === false && (project as any).status === 'CANCELLED'
+            const isCancelled = project.open === false && statusById.get(project.id) === 'CANCELLED'
             const isClosed = project.open === false && !isCancelled
 
             return (

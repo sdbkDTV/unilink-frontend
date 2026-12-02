@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { ProjectCard } from '../types'
 import { useClickOutside } from '../hooks/useClickOutside'
 import { getIncomingApplications, acceptApplication, rejectApplication, parseError } from '../api'
@@ -26,7 +26,7 @@ export const IncomingApplicationsModal: React.FC<IncomingApplicationsModalProps>
   const [roleSelectionAppId, setRoleSelectionAppId] = useState<string | null>(null)
   const [selectedRoleId, setSelectedRoleId] = useState<string>('')
 
-  const fetchApplications = () => {
+  const fetchApplications = useCallback(() => {
     if (typeof project.id !== 'string') {
       setLoading(false)
       return
@@ -42,10 +42,30 @@ export const IncomingApplicationsModal: React.FC<IncomingApplicationsModalProps>
         setActionError(parsed.message)
       })
       .finally(() => setLoading(false))
-  }
+  }, [project.id, selectedTab])
 
   useEffect(() => {
-    fetchApplications()
+    if (typeof project.id !== 'string') return
+
+    let cancelled = false
+    const statusParam = selectedTab === 'ALL' ? undefined : selectedTab
+    getIncomingApplications(project.id, statusParam)
+      .then((page) => {
+        if (!cancelled) setApplications(page.content || [])
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          const parsed = parseError(err)
+          setActionError(parsed.message)
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
   }, [project.id, selectedTab])
 
   const handleAccept = async (app: IncomingApplication) => {

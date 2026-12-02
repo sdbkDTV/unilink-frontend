@@ -126,15 +126,17 @@ export const CreateProjectView: React.FC<CreateProjectViewProps> = ({
             İlan Türü
           </label>
           <div style={{ display: 'flex', gap: '8px' }}>
-            {[
-              { id: 'PROJECT', label: '🎓 Okul / Kişisel Proje' },
-              { id: 'COMPETITION', label: '🏆 Yarışma / Hackathon' },
-              { id: 'STARTUP', label: '🚀 Girişim / Startup' },
-            ].map((t) => (
+            {(
+              [
+                { id: 'PROJECT', label: '🎓 Okul / Kişisel Proje' },
+                { id: 'COMPETITION', label: '🏆 Yarışma / Hackathon' },
+                { id: 'STARTUP', label: '🚀 Girişim / Startup' },
+              ] as const
+            ).map((t) => (
               <button
                 key={t.id}
                 type="button"
-                onClick={() => setType(t.id as any)}
+                onClick={() => setType(t.id)}
                 style={{
                   flex: 1,
                   padding: '10px',

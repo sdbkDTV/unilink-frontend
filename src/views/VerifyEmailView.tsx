@@ -5,7 +5,10 @@ import { Logo } from '../components/Logo'
 type VerifyState = 'loading' | 'ok' | 'invalid'
 
 export const VerifyEmailView: React.FC<{ onGoLogin?: () => void }> = ({ onGoLogin }) => {
-  const [state, setState] = useState<VerifyState>('loading')
+  const [state, setState] = useState<VerifyState>(() => {
+    const token = new URLSearchParams(window.location.search).get('token')
+    return token ? 'loading' : 'invalid'
+  })
   const started = useRef(false)
 
   useEffect(() => {
@@ -16,7 +19,6 @@ export const VerifyEmailView: React.FC<{ onGoLogin?: () => void }> = ({ onGoLogi
     const token = params.get('token')
 
     if (!token) {
-      setState('invalid')
       return
     }
 

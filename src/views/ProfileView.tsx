@@ -34,10 +34,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [techList, setTechList] = useState<string[]>([])
   const [techInput, setTechInput] = useState('')
 
-  const fetchProfile = () => {
-    setLoading(true)
+  useEffect(() => {
+    let cancelled = false
     getMyProfile()
       .then((p) => {
+        if (cancelled) return
         setProfile(p)
         setFullName(p.fullName || '')
         setUniversity(p.university || '')
@@ -61,17 +62,20 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         }
       })
       .catch(() => {
+        if (cancelled) return
         setProfile(null)
         setFullName(user.name)
         setUniversity(user.university)
         setDepartment(user.department)
       })
-      .finally(() => setLoading(false))
-  }
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
 
-  useEffect(() => {
-    fetchProfile()
-  }, [])
+    return () => {
+      cancelled = true
+    }
+  }, [user.name, user.university, user.department, onUserUpdated])
 
   const handleAddTech = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && techInput.trim()) {

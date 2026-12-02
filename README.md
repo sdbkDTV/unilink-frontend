@@ -1,75 +1,48 @@
-# React + TypeScript + Vite
+# UniLink — Ön Yüz (Frontend)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+**Fatih Sultan Mehmet Vakıf Üniversitesi — Mühendislik Fakültesi**  
+**Bilgisayar Mühendisliği Bölümü Lisans Bitirme Projesi**
 
-Currently, two official plugins are available:
+**UniLink**, üniversite öğrencilerinin (`.edu.tr` uzantılı doğrulanmış e-posta adresleriyle) akademik projeler, yarışmalar (Teknofest vb.) ve girişim fikirleri için ekip arkadaşı bulmalarını sağlayan bir iş birliği platformudur.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+---
 
-## React Compiler
+## Özellikler
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **Üniversite E-Posta Doğrulama & Güvenli Giriş:** `.edu.tr` tabanlı kayıt, e-posta aktivasyonu, çift token (`accessToken` / `refreshToken`) yönetimi ve şifre sıfırlama akışı.
+- **İlan Akışı ve Gelişmiş Filtreleme:** Proje, yarışma ve girişim ilanları arasında kategori, teknoloji, rol, bölüm, üniversite ve kontenjan durumuna göre arama ve filtreleme.
+- **İlan Oluşturma ve Yönetme (`İlan aç` / `İlanlarım`):** Rol bazlı kontenjan tanımlama, teknoloji etiketleme, gelen başvuruları görüntüleme ve kabul/ret işlemleri.
+- **Başvuru Takibi ve Kaydedilenler:** Yapılan başvuruların anlık durum takibi, geri çekme ve favori ilanları kaydetme.
+- **Profil ve Hesap Ayarları:** GitHub/LinkedIn bağlantıları, teknoloji yetkinlikleri yönetimi ve oturum güvenliği sağlayan şifre değiştirme ekranı.
 
-## Expanding the ESLint configuration
+---
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Teknoloji Yığını
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+- **React 19** + **TypeScript**
+- **Vite**
+- **Axios** (Token yenileme interceptor ve HTTP 429 hız sınırı yönetimi)
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+---
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Kurulum ve Çalıştırma
 
+### 1. Gereksinimler
+- Node.js (v18+)
+- Çalışır durumda UniLink Backend servisi (`http://localhost:8080`)
+
+### 2. Başlatma
+```bash
+# Bağımlılıkları yükleyin
+npm install
+
+# Geliştirme sunucusunu başlatın
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Uygulama varsayılan olarak `http://localhost:5173` adresinde açılır.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+### 3. Derleme (Build)
+```bash
+npm run build
 ```

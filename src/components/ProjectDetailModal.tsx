@@ -67,8 +67,8 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
         await onApply(project, selectedRoleIds, message.trim() || undefined)
       }
       setIsApplying(false)
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Başvuru yapılırken bir hata oluştu.')
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Başvuru yapılırken bir hata oluştu.')
     } finally {
       setLoading(false)
     }

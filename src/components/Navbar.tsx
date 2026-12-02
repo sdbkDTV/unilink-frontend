@@ -29,7 +29,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     switch (tab) {
       case 'Anasayfa': return '📄 Anasayfa'
       case 'İlanlarım': return '📋 İlanlarım'
-      case 'Mesajlaşma': return '💬 Mesajlaşma'
+      case 'Mesajlaşma': return '💬 Mesajlaşma (Yakında)'
       case 'Profil': return '👤 Profil'
       case 'Settings': return '⚙️ Settings'
       case 'İlan aç': return '➕ İlan aç'

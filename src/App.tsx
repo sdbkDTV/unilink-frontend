@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { TabType, User, ProjectCard as ProjectCardType, Application } from './types'
-import { INITIAL_PROJECTS } from './data/mockProjects'
-import type { PostingSummary, Technology, Application as ApiApplication } from './api/types'
+import type { PostingSummary, PostingType, Technology, Application as ApiApplication } from './api/types'
 import {
   tokens,
   getMyProfile,
@@ -16,7 +15,8 @@ import {
   getSavedPostings,
   getPendingCount,
   authApi,
-  parseError
+  parseError,
+  type FeedParams
 } from './api'
 
 import { Navbar } from './components/Navbar'
@@ -37,88 +37,58 @@ import { PlaceholderView } from './views/PlaceholderView'
 
 import './styles/global.css'
 
-export default function App() {
+const mapPostingSummaryToCard = (p: PostingSummary): ProjectCardType => ({
+  id: p.id,
+  title: p.title,
+  department: p.owner.department,
+  technology: p.technologies.map((t: Technology) => t.name),
+  company: p.organizationName || p.owner.university,
+  description: p.shortDescription,
+  authorName: p.owner.fullName,
+  ownerId: p.owner.id,
+  type: p.type,
+  open: p.open,
+  deadline: p.deadline,
+  roles: p.roles?.map((r) => ({
+    id: r.id,
+    role: r.role,
+    requiredCount: r.requiredCount,
+    remainingCount: r.remainingCount,
+    acceptedCount: r.acceptedCount,
+  })),
+})
 
+export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     return Boolean(tokens.getAccess())
   })
 
-  const [currentUser, setCurrentUser] = useState<User>({
-    name: 'Saidbek Dautov',
-    email: 'saidbek@ogrenci.edu.tr',
-    department: 'Bilgisayar Mühendisliği',
-    university: 'İstanbul Üniversitesi'
-  })
-
+  const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [activeTab, setActiveTab] = useState<TabType>('Anasayfa')
 
-  // Projeler (localStorage yedekli)
-  const [projects, setProjects] = useState<ProjectCardType[]>(() => {
-    const saved = localStorage.getItem('unilink_projects')
-    return saved ? JSON.parse(saved) : INITIAL_PROJECTS
-  })
-
-  // Kaydedilen ilan ID'leri
-  const [savedProjectIds, setSavedProjectIds] = useState<(string | number)[]>(() => {
-    const saved = localStorage.getItem('unilink_saved_ids')
-    return saved ? JSON.parse(saved) : []
-  })
-
-  // Başvurular
-  const [applications, setApplications] = useState<Application[]>(() => {
-    const saved = localStorage.getItem('unilink_applications')
-    return saved ? JSON.parse(saved) : []
-  })
-
-  // Bekleyen başvuru rozet sayısı
+  // Sunucu tek veri kaynağı: başlangıçta boş listeler
+  const [projects, setProjects] = useState<ProjectCardType[]>([])
+  const [savedProjectIds, setSavedProjectIds] = useState<(string | number)[]>([])
+  const [applications, setApplications] = useState<Application[]>([])
   const [pendingCount, setPendingCount] = useState<number>(0)
 
-  // İncelenen proje detayı (Modal)
-  const [inspectingProject, setInspectingProject] = useState<ProjectCardType | null>(null)
+  // Akış filtreleme ve sayfalama durumları
+  const [feedParams, setFeedParams] = useState<FeedParams>({})
+  const [feedPage, setFeedPage] = useState<number>(0)
+  const [hasMoreFeed, setHasMoreFeed] = useState<boolean>(false)
+  const [isLoadingFeed, setIsLoadingFeed] = useState<boolean>(() => Boolean(tokens.getAccess()))
+  const [isLoadingMoreFeed, setIsLoadingMoreFeed] = useState<boolean>(false)
 
-  // Gelen başvuruları incelenen proje (Modal)
+  // Modallar
+  const [inspectingProject, setInspectingProject] = useState<ProjectCardType | null>(null)
   const [incomingModalProject, setIncomingModalProject] = useState<ProjectCardType | null>(null)
 
-  // Backend'den ilan ve başvuru verilerini çek
-  const loadBackendData = useCallback(() => {
-    // İlan akışını çek
-    getFeed()
-      .then((page) => {
-        if (page && page.content && page.content.length > 0) {
-          const mapped: ProjectCardType[] = page.content.map((p: PostingSummary) => ({
-            id: p.id,
-            title: p.title,
-            department: p.owner.department,
-            technology: p.technologies.map((t: Technology) => t.name),
-            company: p.organizationName || p.owner.university,
-            description: p.shortDescription,
-            authorName: p.owner.fullName,
-            ownerId: p.owner.id,
-            type: p.type,
-            open: p.open,
-            deadline: p.deadline,
-            roles: p.roles?.map(r => ({
-              id: r.id,
-              role: r.role,
-              requiredCount: r.requiredCount,
-              remainingCount: r.remainingCount,
-              acceptedCount: r.acceptedCount
-            }))
-          }))
-          setProjects(mapped)
-        }
-      })
-      .catch((err: unknown) => {
-        const parsed = parseError(err)
-        console.warn('Backend akışı alınamadı, yerel veriler kullanılıyor:', parsed.message)
-      })
-
-    // Başvuru rozetini çek
+  // Kullanıcıya özel yan verileri çek (rozet, başvurular, kaydedilenler)
+  const loadUserSideData = useCallback(() => {
     getPendingCount()
       .then((count) => setPendingCount(count))
       .catch(() => {})
 
-    // Kendi başvurularını çek
     getMyApplications()
       .then((page) => {
         if (page && page.content) {
@@ -142,7 +112,6 @@ export default function App() {
       })
       .catch(() => {})
 
-    // Kaydedilen ilanları kullanıcıya özel çek
     getSavedPostings(0, 50)
       .then((page) => {
         if (page && page.content) {
@@ -155,36 +124,73 @@ export default function App() {
 
   // 1. Sayfa ilk açıldığında: Token varsa kullanıcı profilini çek
   useEffect(() => {
-    if (tokens.getAccess()) {
-      getMyProfile()
-        .then((profile) => {
-          setCurrentUser({
-            id: profile.userId,
-            name: profile.fullName,
-            email: profile.email,
-            department: profile.department,
-            university: profile.university,
-            bio: profile.bio,
-            githubUrl: profile.githubUrl,
-            linkedinUrl: profile.linkedinUrl,
-          })
-          setIsAuthenticated(true)
+    if (!tokens.getAccess()) return
+
+    let cancelled = false
+    getMyProfile()
+      .then((profile) => {
+        if (cancelled) return
+        setCurrentUser({
+          id: profile.userId,
+          name: profile.fullName,
+          email: profile.email,
+          department: profile.department,
+          university: profile.university,
+          bio: profile.bio,
+          githubUrl: profile.githubUrl,
+          linkedinUrl: profile.linkedinUrl,
         })
-        .catch(() => {
-          tokens.clear()
-          setIsAuthenticated(false)
-        })
+        setIsAuthenticated(true)
+      })
+      .catch(() => {
+        if (cancelled) return
+        tokens.clear()
+        setCurrentUser(null)
+        setIsAuthenticated(false)
+      })
+
+    return () => {
+      cancelled = true
     }
   }, [])
 
-  // 2. İlanları ve bekleyen rozet sayısını backend'den çek
+  // 2. Oturum açıldığında yan verileri yükle
   useEffect(() => {
     if (isAuthenticated) {
-      loadBackendData()
+      loadUserSideData()
     }
-  }, [isAuthenticated, loadBackendData])
+  }, [isAuthenticated, loadUserSideData])
 
-  // 3. Bekleyen başvuru rozetini 60 saniyede bir periyodik olarak güncelle (rate limit korumalı)
+  // 3. İlan akışını filtrelerle sunucudan çek
+  useEffect(() => {
+    if (!isAuthenticated) return
+
+    let cancelled = false
+
+    getFeed({ ...feedParams, page: 0, size: 12 })
+      .then((page) => {
+        if (cancelled) return
+        if (page && page.content) {
+          setProjects(page.content.map(mapPostingSummaryToCard))
+          setFeedPage(page.page ?? 0)
+          setHasMoreFeed(Boolean(page.hasNext))
+        }
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return
+        const parsed = parseError(err)
+        console.warn('Backend akışı alınamadı:', parsed.message)
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingFeed(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [isAuthenticated, feedParams])
+
+  // 4. Bekleyen başvuru rozetini 60 saniyede bir güncelle (rate limit korumalı)
   useEffect(() => {
     if (!isAuthenticated) return
 
@@ -197,67 +203,75 @@ export default function App() {
     return () => clearInterval(intervalId)
   }, [isAuthenticated])
 
-  // LocalStorage senkronizasyonu
-  useEffect(() => {
-    localStorage.setItem('unilink_projects', JSON.stringify(projects))
-  }, [projects])
+  const handleFiltersChange = useCallback((next: FeedParams) => {
+    setIsLoadingFeed(true)
+    setFeedParams(next)
+  }, [])
 
-  useEffect(() => {
-    localStorage.setItem('unilink_saved_ids', JSON.stringify(savedProjectIds))
-  }, [savedProjectIds])
-
-  useEffect(() => {
-    localStorage.setItem('unilink_applications', JSON.stringify(applications))
-  }, [applications])
-
-  // Yeni ilan oluşturma (Backend + LocalStorage)
-  const handleCreateProject = async (newProject: ProjectCardType) => {
+  // Daha fazla ilan yükle (sayfalama)
+  const handleLoadMoreFeed = async () => {
+    if (isLoadingMoreFeed || !hasMoreFeed) return
+    setIsLoadingMoreFeed(true)
     try {
-      const created = await createPosting({
-        type: (newProject.type as any) || 'PROJECT',
-        title: newProject.title,
-        description: newProject.description,
-        deadline: newProject.deadline || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-        roles: newProject.roles && newProject.roles.length > 0
-          ? newProject.roles.map((r) => ({ role: r.role, requiredCount: r.requiredCount }))
-          : [{ role: 'Geliştirici', requiredCount: 1 }],
-        technologies: newProject.technology,
-        organizationName: newProject.company,
-      })
-
-      const mapped: ProjectCardType = {
-        id: created.id,
-        title: created.title,
-        department: created.owner.department,
-        technology: created.technologies.map((t: Technology) => t.name),
-        company: created.organizationName || created.owner.university,
-        description: created.description,
-        authorName: created.owner.fullName,
-        ownerId: created.owner.id,
-        roles: created.roles?.map(r => ({
-          id: r.id,
-          role: r.role,
-          requiredCount: r.requiredCount,
-          remainingCount: r.remainingCount,
-          acceptedCount: r.acceptedCount
-        }))
+      const nextPage = feedPage + 1
+      const page = await getFeed({ ...feedParams, page: nextPage, size: 12 })
+      if (page && page.content) {
+        const mapped = page.content.map(mapPostingSummaryToCard)
+        setProjects((prev) => [...prev, ...mapped])
+        setFeedPage(page.page ?? nextPage)
+        setHasMoreFeed(Boolean(page.hasNext))
       }
-      setProjects([mapped, ...projects])
-    } catch {
-      // Backend kapalıysa yerel olarak ekle
-      setProjects([newProject, ...projects])
+    } catch (err: unknown) {
+      const parsed = parseError(err)
+      console.warn('Sonraki sayfa yüklenemedi:', parsed.message)
+    } finally {
+      setIsLoadingMoreFeed(false)
     }
-    setActiveTab('Anasayfa')
   }
 
-  // Proje listesinde artık bulunmayan kaydedilmiş kimlikleri temizle
-  useEffect(() => {
-    if (projects.length > 0) {
-      setSavedProjectIds((prev) =>
-        prev.filter((id) => projects.some((p) => String(p.id) === String(id)))
-      )
+  // Yeni ilan oluşturma
+  const handleCreateProject = async (newProject: ProjectCardType) => {
+    const postingType: PostingType =
+      newProject.type === 'COMPETITION' || newProject.type === 'STARTUP'
+        ? newProject.type
+        : 'PROJECT'
+
+    const created = await createPosting({
+      type: postingType,
+      title: newProject.title,
+      description: newProject.description,
+      deadline: newProject.deadline || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+      roles:
+        newProject.roles && newProject.roles.length > 0
+          ? newProject.roles.map((r) => ({ role: r.role, requiredCount: r.requiredCount }))
+          : [{ role: 'Geliştirici', requiredCount: 1 }],
+      technologies: newProject.technology,
+      organizationName: newProject.company,
+    })
+
+    const mapped: ProjectCardType = {
+      id: created.id,
+      title: created.title,
+      department: created.owner.department,
+      technology: created.technologies.map((t: Technology) => t.name),
+      company: created.organizationName || created.owner.university,
+      description: created.description,
+      authorName: created.owner.fullName,
+      ownerId: created.owner.id,
+      type: created.type,
+      open: created.open,
+      deadline: created.deadline,
+      roles: created.roles?.map((r) => ({
+        id: r.id,
+        role: r.role,
+        requiredCount: r.requiredCount,
+        remainingCount: r.remainingCount,
+        acceptedCount: r.acceptedCount,
+      })),
     }
-  }, [projects])
+    setProjects((prev) => [mapped, ...prev])
+    setActiveTab('Anasayfa')
+  }
 
   const isIdSaved = (id: string | number) =>
     savedProjectIds.some((favId) => String(favId) === String(id))
@@ -266,12 +280,12 @@ export default function App() {
   const toggleSaveProject = async (id: string | number) => {
     const isSaved = isIdSaved(id)
     if (isSaved) {
-      setSavedProjectIds(savedProjectIds.filter((favId) => String(favId) !== String(id)))
+      setSavedProjectIds((prev) => prev.filter((favId) => String(favId) !== String(id)))
       if (typeof id === 'string') {
         unsavePosting(id).catch(() => {})
       }
     } else {
-      setSavedProjectIds([...savedProjectIds, id])
+      setSavedProjectIds((prev) => [...prev, id])
       if (typeof id === 'string') {
         savePosting(id).catch(() => {})
       }
@@ -286,13 +300,13 @@ export default function App() {
       if (typeof project.id === 'string') {
         await applyToPosting(project.id, {
           message: message || 'Projeye katılmak istiyorum.',
-          roleIds: roleIds,
+          roleIds,
         })
       }
     } catch (err: unknown) {
       const parsed = parseError(err)
       console.warn('Backend başvurusu başarısız:', parsed.message)
-      throw new Error(parsed.message)
+      throw new Error(parsed.message, { cause: err })
     }
 
     const newApp: Application = {
@@ -303,7 +317,7 @@ export default function App() {
       appliedAt: new Date().toLocaleDateString('tr-TR'),
       status: 'Beklemede',
     }
-    setApplications([newApp, ...applications])
+    setApplications((prev) => [newApp, ...prev])
   }
 
   // Başvuru iptal etme / geri çekme
@@ -311,7 +325,7 @@ export default function App() {
     if (typeof id === 'string') {
       withdrawApplication(id).catch(() => {})
     }
-    setApplications(applications.filter((a) => a.id !== id))
+    setApplications((prev) => prev.filter((a) => a.id !== id))
   }
 
   // İlan iptal etme (silme)
@@ -323,8 +337,8 @@ export default function App() {
     } catch (err: unknown) {
       console.warn('Backend ilan iptali başarısız:', err)
     }
-    setProjects(projects.filter((p) => p.id !== id))
-    setSavedProjectIds(savedProjectIds.filter((favId) => favId !== id))
+    setProjects((prev) => prev.filter((p) => p.id !== id))
+    setSavedProjectIds((prev) => prev.filter((favId) => favId !== id))
   }
 
   // Çıkış yapma
@@ -335,14 +349,19 @@ export default function App() {
       // Çıkış hatası olsa bile token'ları temizle
     }
     tokens.clear()
-    // Önceki kullanıcının kaydedilenlerini ve başvurularını temizle
-    setSavedProjectIds([])
-    setApplications([])
+    localStorage.removeItem('unilink_projects')
     localStorage.removeItem('unilink_saved_ids')
     localStorage.removeItem('unilink_applications')
+    setProjects([])
+    setSavedProjectIds([])
+    setApplications([])
+    setPendingCount(0)
+    setFeedParams({})
+    setCurrentUser(null)
     setIsAuthenticated(false)
     setActiveTab('Anasayfa')
   }
+
   // --- E-posta doğrulama sayfası ---
   if (window.location.pathname === '/verify-email') {
     return (
@@ -373,16 +392,29 @@ export default function App() {
       <AuthView
         onSuccess={(u) => {
           setCurrentUser(u)
+          setIsLoadingFeed(true)
           setIsAuthenticated(true)
-          // Giriş başarılıysa hemen backend verilerini yükle
-          loadBackendData()
         }}
       />
     )
   }
 
+  // Profil yüklenene kadar iskelet ekranı göster
+  if (!currentUser) {
+    return (
+      <div className="app-container" style={{ justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
+        <div style={{ textAlign: 'center', color: '#64748b' }}>
+          <div style={{ fontSize: '28px', marginBottom: '12px' }}>⏳</div>
+          <p style={{ fontSize: '15px', fontWeight: 500 }}>Profiliniz yükleniyor...</p>
+        </div>
+      </div>
+    )
+  }
+
   const savedProjects = projects.filter((p) => isIdSaved(p.id))
-  const userProjects = projects.filter((p) => p.authorName === currentUser.name)
+  const userProjects = projects.filter((p) =>
+    currentUser.id && p.ownerId ? p.ownerId === currentUser.id : p.authorName === currentUser.name
+  )
 
   return (
     <div className="app-container">
@@ -399,6 +431,12 @@ export default function App() {
           <HomeView
             projects={projects}
             savedProjectIds={savedProjectIds}
+            filters={feedParams}
+            onFiltersChange={handleFiltersChange}
+            isLoading={isLoadingFeed}
+            isLoadingMore={isLoadingMoreFeed}
+            hasMore={hasMoreFeed}
+            onLoadMore={handleLoadMoreFeed}
             onToggleSave={toggleSaveProject}
             onInspect={setInspectingProject}
           />
@@ -472,7 +510,6 @@ export default function App() {
           project={incomingModalProject}
           onClose={() => setIncomingModalProject(null)}
           onActionComplete={() => {
-            // Karar verildiğinde rozet ve başvuruları yenile
             getPendingCount().then((count) => setPendingCount(count)).catch(() => {})
           }}
         />
