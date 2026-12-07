@@ -13,7 +13,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
 
   // --- Giriş Formu Alanları ---
   const [loginEmail, setLoginEmail] = useState(() => localStorage.getItem('unilink_remember_email') || '')
-  const [loginPassword, setLoginPassword] = useState(() => localStorage.getItem('unilink_remember_password') || '')
+  const [loginPassword, setLoginPassword] = useState('')
 
   // --- Şifremi Unuttum Alanı ---
   const [forgotEmail, setForgotEmail] = useState('')
@@ -38,11 +38,11 @@ export const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
       const verifySuccess = sessionStorage.getItem('verify_success') || localStorage.getItem('verify_success')
       const verifyError = sessionStorage.getItem('verify_error') || localStorage.getItem('verify_error')
 
-      const savedEmail = localStorage.getItem('unilink_remember_email')
-      const savedPass = localStorage.getItem('unilink_remember_password')
+      // Eski sürümlerden kalmış olabilecek düz metin parolayı temizle
+      localStorage.removeItem('unilink_remember_password')
 
+      const savedEmail = localStorage.getItem('unilink_remember_email')
       if (savedEmail) setLoginEmail(savedEmail)
-      if (savedPass) setLoginPassword(savedPass)
 
       if (verifySuccess) {
         setSuccessNotice('🎉 Hesabınız başarıyla doğrulandı! Bilgileriniz hazır, doğrudan giriş yapabilirsiniz.')
@@ -158,9 +158,8 @@ export const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
       await authApi.login(trimmedEmail, loginPassword)
       const profile = await getMyProfile()
 
-      // Giriş başarılı olunca geçici hafızayı temizle
+      // Giriş başarılı olunca geçici e-posta bilgisini temizle
       localStorage.removeItem('unilink_remember_email')
-      localStorage.removeItem('unilink_remember_password')
 
       onSuccess({
         id: profile.userId,
@@ -230,11 +229,10 @@ export const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
         department: trimmedDepartment,
       })
 
-      // Kayıt edilen bilgileri giriş ekranında hazır olması için sakla
+      // Doğrulama sonrası giriş ekranında e-posta hazır olsun (parola güvenlik gereği saklanmaz)
       localStorage.setItem('unilink_remember_email', trimmedEmail)
-      localStorage.setItem('unilink_remember_password', registerPassword)
       setLoginEmail(trimmedEmail)
-      setLoginPassword(registerPassword)
+      setLoginPassword('')
 
       // Kayıt formunu sıfırla
       setRegisterName('')

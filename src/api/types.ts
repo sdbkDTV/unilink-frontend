@@ -150,3 +150,27 @@ export interface IncomingApplication {
   appliedRoles: RoleRef[];
   acceptedRole: RoleRef | null;
 }
+
+export type SecurityBand = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+
+export interface RiskyClient {
+  identity: string;
+  score: number;
+  ruleScore: number;
+  mlScore: number;
+  band: SecurityBand;
+  blockedUntilMs: number;
+}
+
+export interface SecurityCountItem {
+  key: string;
+  count: number;
+}
+
+export interface SecuritySummary {
+  windowHours: number;
+  totalEvents: number;
+  byType: SecurityCountItem[];
+  byStatus: SecurityCountItem[];
+  topIps: SecurityCountItem[];
+}

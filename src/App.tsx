@@ -16,6 +16,7 @@ import {
   getPendingCount,
   authApi,
   parseError,
+  hasAdminRole,
   type FeedParams
 } from './api'
 
@@ -33,6 +34,7 @@ import { SavedProjectsView } from './views/SavedProjectsView'
 import { ApplicationsView } from './views/ApplicationsView'
 import { MyPostingsView } from './views/MyPostingsView'
 import { SettingsView } from './views/SettingsView'
+import { AdminSecurityView } from './views/AdminSecurityView'
 import { PlaceholderView } from './views/PlaceholderView'
 
 import './styles/global.css'
@@ -64,7 +66,9 @@ export default function App() {
   })
 
   const [currentUser, setCurrentUser] = useState<User | null>(null)
-  const [activeTab, setActiveTab] = useState<TabType>('Anasayfa')
+  const [activeTab, setActiveTab] = useState<TabType>(() =>
+    window.location.pathname === '/admin' ? 'Admin' : 'Anasayfa'
+  )
 
   // Sunucu tek veri kaynağı: başlangıçta boş listeler
   const [projects, setProjects] = useState<ProjectCardType[]>([])
@@ -416,6 +420,8 @@ export default function App() {
     currentUser.id && p.ownerId ? p.ownerId === currentUser.id : p.authorName === currentUser.name
   )
 
+  const isAdmin = hasAdminRole()
+
   return (
     <div className="app-container">
       <Navbar
@@ -423,6 +429,7 @@ export default function App() {
         onSelectTab={setActiveTab}
         savedCount={savedProjects.length}
         pendingCount={pendingCount}
+        isAdmin={isAdmin}
         onLogout={handleLogout}
       />
 
@@ -478,13 +485,17 @@ export default function App() {
         {activeTab === 'Settings' && (
           <SettingsView user={currentUser} />
         )}
+        {activeTab === 'Admin' && (
+          <AdminSecurityView />
+        )}
         {activeTab !== 'Anasayfa' &&
           activeTab !== 'İlan aç' &&
           activeTab !== 'Profil' &&
           activeTab !== 'İlanlarım' &&
           activeTab !== 'Kaydedilenler' &&
           activeTab !== 'Başvurular' &&
-          activeTab !== 'Settings' && <PlaceholderView tab={activeTab} />}
+          activeTab !== 'Settings' &&
+          activeTab !== 'Admin' && <PlaceholderView tab={activeTab} />}
       </main>
 
       {inspectingProject && (

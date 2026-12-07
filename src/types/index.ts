@@ -50,3 +50,4 @@ export type TabType =
   | 'İlan aç' 
   | 'Kaydedilenler' 
   | 'Başvurular'
+  | 'Admin'

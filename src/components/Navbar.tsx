@@ -8,6 +8,7 @@ interface NavbarProps {
   onSelectTab: (tab: TabType) => void
   savedCount: number
   pendingCount?: number
+  isAdmin?: boolean
   onLogout: () => void
 }
 
@@ -16,6 +17,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSelectTab,
   savedCount,
   pendingCount = 0,
+  isAdmin = false,
   onLogout
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -35,11 +37,13 @@ export const Navbar: React.FC<NavbarProps> = ({
       case 'İlan aç': return '➕ İlan aç'
       case 'Kaydedilenler': return `🔖 Kaydedilenler (${savedCount})`
       case 'Başvurular': return `📥 Başvurular ${pendingCount > 0 ? `(${pendingCount})` : ''}`
+      case 'Admin': return '🛡️ Güvenlik Paneli'
     }
   }
 
   const menuItems: TabType[] = [
-    'Anasayfa', 'İlanlarım', 'Mesajlaşma', 'Profil', 'Settings', 'İlan aç', 'Kaydedilenler', 'Başvurular'
+    'Anasayfa', 'İlanlarım', 'Mesajlaşma', 'Profil', 'Settings', 'İlan aç', 'Kaydedilenler', 'Başvurular',
+    ...(isAdmin ? (['Admin'] as TabType[]) : []),
   ]
 
   return (
